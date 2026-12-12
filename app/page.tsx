@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, ChevronUp, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 type Inspiration = { id: string; text: string; createdAt?: string }
 const STORAGE_KEY = 'inspiration-vault-v1'
@@ -27,7 +28,7 @@ export default function Page() {
   const [ideas, setIdeas] = useState<Inspiration[]>([])
   const [drawn, setDrawn] = useState<Inspiration[]>([])
   const [drawCount, setDrawCount] = useState(3)
-  const [vaultOpen, setVaultOpen] = useState(false)
+  const [isVaultOpen, setIsVaultOpen] = useState(false)
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
@@ -98,7 +99,7 @@ export default function Page() {
           <nav aria-label="主要導覽" className="flex flex-row items-center gap-6 text-sm tracking-[0.06em]">
             <a className="transition hover:text-[#87927c]" href="#input">輸入</a>
             <a className="transition hover:text-[#87927c]" href="#draw">抽取</a>
-            <a className="transition hover:text-[#87927c]" href="#vault">管理</a>
+            <button type="button" className="transition hover:text-[#87927c]" onClick={() => setIsVaultOpen(true)}>管理</button>
           </nav>
         </header>
 
@@ -141,26 +142,14 @@ export default function Page() {
         </section>
 
         <section id="vault" className="border-t border-[#e8e9e4] py-10 sm:py-14">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="mb-4 text-[10px] tracking-[0.18em] text-[#999d92]">03 — YOUR COLLECTION</p>
-              <h2 className="text-[21px] tracking-[0.14em]">靈感倉庫</h2>
-              <p className="mt-2 text-xs text-[#858980]" aria-live="polite">目前總共有 <span className="tabular-nums text-[#34372f]">{ready ? ideas.length : '—'}</span> 條靈感</p>
-            </div>
-            <button type="button" onClick={() => setVaultOpen((open) => !open)} aria-expanded={vaultOpen} aria-controls="vault-list" className="inline-flex min-h-10 items-center gap-1.5 border-b border-[#383c34] text-[11px] transition hover:text-[#78836e]">
-              {vaultOpen ? '收起倉庫' : '查看倉庫'} {vaultOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </button>
-          </div>
-          {vaultOpen && (
-            <div id="vault-list" className="mt-6 border-t border-[#ecece8]">
-              {ideas.length ? ideas.map((idea) => (
-                <article key={idea.id} className="flex items-start justify-between gap-4 border-b border-[#ecece8] py-4">
-                  <div className="min-w-0"><p className="whitespace-pre-wrap break-words text-[13px] leading-6 text-[#41443d]">{idea.text}</p><time dateTime={idea.createdAt} className="mt-2 block text-[10px] tracking-[0.08em] text-[#9da096]">{formatDate(idea.createdAt)}</time></div>
-                  <button type="button" onClick={() => deleteIdea(idea.id)} aria-label={`刪除靈感：${idea.text}`} className="flex size-9 shrink-0 items-center justify-center text-[#a0a399] transition hover:text-[#655e55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a4ad98]"><Trash2 size={14} strokeWidth={1.5} /></button>
-                </article>
-              )) : <p className="py-6 text-xs text-[#999d92]">倉庫還是空的，先記下第一個靈感吧。</p>}
-            </div>
-          )}
+          <button type="button" onClick={() => setIsVaultOpen(true)} className="flex w-full items-end justify-between gap-4 text-left transition hover:text-[#78836e]">
+            <span>
+              <span className="mb-4 block text-[10px] tracking-[0.18em] text-[#999d92]">03 — YOUR COLLECTION</span>
+              <span className="block text-[21px] tracking-[0.14em] text-[#262823]">靈感倉庫</span>
+              <span className="mt-2 block text-xs text-[#858980]" aria-live="polite">目前總共有 <span className="tabular-nums text-[#34372f]">{ready ? ideas.length : '—'}</span> 條靈感</span>
+            </span>
+            <span className="inline-flex min-h-10 items-center border-b border-[#383c34] text-[11px]">查看倉庫</span>
+          </button>
         </section>
 
         <section id="draw" className="relative overflow-hidden border-y border-[#e5e7e0] bg-[#f9faf7] px-5 py-10 sm:px-10 sm:py-14">
@@ -198,6 +187,31 @@ export default function Page() {
           <span className="flex items-center gap-1.5">made for your everyday <Plus size={10} /></span>
         </footer>
       </div>
+
+      <Dialog open={isVaultOpen} onOpenChange={setIsVaultOpen}>
+        <DialogContent className="flex max-h-[80vh] flex-col overflow-hidden">
+          <DialogHeader>
+            <p className="text-[10px] tracking-[0.18em] text-[#999d92]">03 — YOUR COLLECTION</p>
+            <DialogTitle>靈感倉庫</DialogTitle>
+            <DialogDescription aria-live="polite">
+              目前總共有 <span className="tabular-nums text-[#34372f]">{ready ? ideas.length : '—'}</span> 條靈感
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#ecece8]">
+            {ideas.length ? ideas.map((idea) => (
+              <article key={idea.id} className="flex items-start justify-between gap-4 border-b border-[#ecece8] py-4">
+                <div className="min-w-0">
+                  <p className="whitespace-pre-wrap break-words text-[13px] leading-6 text-[#41443d]">{idea.text}</p>
+                  <time dateTime={idea.createdAt} className="mt-2 block text-[10px] tracking-[0.08em] text-[#9da096]">{formatDate(idea.createdAt)}</time>
+                </div>
+                <button type="button" onClick={() => deleteIdea(idea.id)} aria-label={`刪除靈感：${idea.text}`} className="flex size-9 shrink-0 items-center justify-center text-[#a0a399] transition hover:text-[#655e55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a4ad98]">
+                  <Trash2 size={14} strokeWidth={1.5} />
+                </button>
+              </article>
+            )) : <p className="py-6 text-xs text-[#999d92]">倉庫還是空的，先記下第一個靈感吧。</p>}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <button
         type="button"
