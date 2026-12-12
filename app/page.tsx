@@ -125,7 +125,7 @@ export default function Page() {
           </div>
         </section>
 
-        <section id="input" className="grid gap-10 border-t border-[#e8e9e4] py-10 sm:grid-cols-[0.7fr_1.3fr] sm:gap-16 sm:py-14">
+        <section id="input" className="scroll-mt-24 grid gap-10 border-t border-[#e8e9e4] py-10 sm:grid-cols-[0.7fr_1.3fr] sm:gap-16 sm:py-14">
           <div>
             <p className="mb-4 text-[10px] tracking-[0.18em] text-[#999d92]">02 — WRITE IT DOWN</p>
             <h2 className="text-[21px] tracking-[0.14em]">收好一個念頭</h2>
@@ -141,7 +141,7 @@ export default function Page() {
           </form>
         </section>
 
-        <section id="vault" className="border-t border-[#e8e9e4] py-10 sm:py-14">
+        <section id="vault" className="scroll-mt-24 border-t border-[#e8e9e4] py-10 sm:py-14">
           <button type="button" onClick={() => setIsVaultOpen(true)} className="flex w-full items-end justify-between gap-4 text-left transition hover:text-[#78836e]">
             <span>
               <span className="mb-4 block text-[10px] tracking-[0.18em] text-[#999d92]">03 — YOUR COLLECTION</span>
@@ -152,7 +152,7 @@ export default function Page() {
           </button>
         </section>
 
-        <section id="draw" className="relative overflow-hidden border-y border-[#e5e7e0] bg-[#f9faf7] px-5 py-10 sm:px-10 sm:py-14">
+        <section id="draw" className="scroll-mt-24 relative overflow-hidden border-y border-[#e5e7e0] bg-[#f9faf7] px-5 py-10 sm:px-10 sm:py-14">
           <div className="absolute inset-0 opacity-40 [background-image:linear-gradient(#e5e8e1_1px,transparent_1px),linear-gradient(90deg,#e5e8e1_1px,transparent_1px)] [background-size:28px_28px]" aria-hidden="true" />
           <div className="relative">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
