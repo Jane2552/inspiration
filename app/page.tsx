@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUpRight, ChevronDown, ChevronUp, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, ChevronUp, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
 
 type Inspiration = { id: string; text: string; createdAt?: string }
 const STORAGE_KEY = 'inspiration-vault-v1'
@@ -55,12 +55,23 @@ export default function Page() {
     if (ready) window.localStorage.setItem(DRAW_COUNT_KEY, String(drawCount))
   }, [drawCount, ready])
 
-  function saveIdea(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function persistDraft() {
     const text = draft.trim()
-    if (!text) return
+    if (!text || !ready) return
     setIdeas((current) => [{ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() }, ...current])
     setDraft('')
+  }
+
+  function saveIdea(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    persistDraft()
+  }
+
+  function handleIdeaKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      persistDraft()
+    }
   }
 
   function drawIdeas() {
@@ -79,15 +90,15 @@ export default function Page() {
   return (
     <main className="min-h-screen bg-[#f8f8f6] text-[#262823]">
       <div className="mx-auto max-w-[1240px] bg-white px-5 pb-12 sm:px-9 lg:px-14">
-        <header className="flex min-h-[68px] items-center justify-between border-b border-[#ecece8] sm:min-h-[82px]">
-          <a href="#top" className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.04em]" aria-label="靈感手帖首頁">
-            <span className="flex size-7 items-center justify-center border border-[#aeb6a6] text-[#67725f]"><Lightbulb size={15} strokeWidth={1.5} /></span>
-            日々の手帖<span className="text-[#a8ada1]">.</span>
+        <header className="flex flex-col items-center justify-center gap-5 border-b border-[#ecece8] py-6 sm:gap-6 sm:py-8">
+          <a href="#top" className="flex items-center gap-2.5 text-4xl font-medium tracking-[0.12em] sm:text-[2.625rem] sm:leading-tight" aria-label="靈感盲盒首頁">
+            <Lightbulb size={28} strokeWidth={1.5} className="shrink-0 text-[#67725f]" aria-hidden="true" />
+            靈感盲盒<span className="text-[#a8ada1]">.</span>
           </a>
-          <nav aria-label="主要導覽" className="flex items-center gap-4 text-[10px] tracking-[0.08em] sm:gap-7 sm:text-[11px]">
-            <a className="transition hover:text-[#87927c]" href="#about">about</a>
-            <a className="transition hover:text-[#87927c]" href="#vault">vault</a>
-            <a className="transition hover:text-[#87927c]" href="#draw">shuffle</a>
+          <nav aria-label="主要導覽" className="flex flex-row items-center gap-6 text-sm font-normal tracking-[0.06em]">
+            <a className="transition hover:text-[#87927c]" href="#input">輸入</a>
+            <a className="transition hover:text-[#87927c]" href="#draw">抽取</a>
+            <a className="transition hover:text-[#87927c]" href="#vault">管理</a>
           </nav>
         </header>
 
@@ -105,7 +116,7 @@ export default function Page() {
         <section id="about" className="grid gap-8 py-16 sm:grid-cols-[1fr_0.75fr] sm:items-end sm:gap-16 sm:px-[10%] sm:py-28">
           <div>
             <p className="mb-5 text-[10px] tracking-[0.18em] text-[#969b8e]">01 — MY IDEA JOURNAL</p>
-            <h1 className="max-w-md text-[34px] font-medium leading-[1.45] tracking-[0.16em] sm:text-[42px]">我的<br />靈感庫。</h1>
+            <h1 className="max-w-md text-3xl font-medium leading-[1.45] tracking-[0.16em] sm:text-4xl">我的<br />靈感庫。</h1>
           </div>
           <div className="max-w-sm border-l border-[#d8dbd2] pl-5 sm:pl-7">
             <p className="text-[13px] leading-7 text-[#73776e]">有些念頭，像午後的光一樣轉瞬即逝。把它們寫下來，留給未來某個需要一點靈感的自己。</p>
@@ -113,7 +124,7 @@ export default function Page() {
           </div>
         </section>
 
-        <section className="grid gap-10 border-t border-[#e8e9e4] py-10 sm:grid-cols-[0.7fr_1.3fr] sm:gap-16 sm:py-14">
+        <section id="input" className="grid gap-10 border-t border-[#e8e9e4] py-10 sm:grid-cols-[0.7fr_1.3fr] sm:gap-16 sm:py-14">
           <div>
             <p className="mb-4 text-[10px] tracking-[0.18em] text-[#999d92]">02 — WRITE IT DOWN</p>
             <h2 className="text-[21px] font-medium tracking-[0.14em]">收好一個念頭</h2>
@@ -121,7 +132,7 @@ export default function Page() {
           </div>
           <form onSubmit={saveIdea} className="flex flex-col">
             <label htmlFor="idea" className="sr-only">寫下一條日常靈感</label>
-            <textarea id="idea" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="寫低一啲日常靈感..." rows={4} className="w-full resize-y border-0 border-b border-[#dfe1da] bg-transparent px-0 py-3 text-[15px] leading-7 text-[#34372f] outline-none placeholder:text-[#b0b2aa] focus:border-[#8d9684] focus:ring-0" />
+            <textarea id="idea" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={handleIdeaKeyDown} placeholder="寫低一啲日常靈感..." rows={4} className="w-full resize-y border-0 border-b border-[#dfe1da] bg-transparent px-0 py-3 text-[15px] leading-7 text-[#34372f] outline-none placeholder:text-[#b0b2aa] focus:border-[#8d9684] focus:ring-0" />
             <div className="mt-4 flex items-center justify-between gap-3">
               <span className="text-[10px] text-[#a0a39b]">一個畫面，一句話，一個念頭。</span>
               <button type="submit" disabled={!draft.trim() || !ready} className="inline-flex h-9 shrink-0 items-center gap-2 border-b border-[#363a33] px-1 text-xs font-medium transition hover:border-[#89947e] hover:text-[#78836e] disabled:cursor-not-allowed disabled:opacity-40">保存 <ArrowUpRight size={13} /></button>
@@ -187,6 +198,15 @@ export default function Page() {
           <span className="flex items-center gap-1.5">made for your everyday <Plus size={10} /></span>
         </footer>
       </div>
+
+      <button
+        type="button"
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        aria-label="返回頂部"
+        className="fixed bottom-8 right-8 z-50 flex size-11 items-center justify-center rounded-full border border-[#e8e9e4] bg-white text-[#34372f] shadow-[0_4px_18px_rgba(38,40,35,0.14)] transition hover:border-[#353a32] hover:bg-[#353a32] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#87917c]"
+      >
+        <ArrowUp size={18} strokeWidth={1.5} aria-hidden="true" />
+      </button>
     </main>
   )
 }

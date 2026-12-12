@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
@@ -158,9 +158,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    font-family: 'Zen Maru Gothic', 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic UI', 'PingFang TC',
+      'Microsoft JhengHei', sans-serif;
+  }
   body {
     @apply bg-background text-foreground;
-    font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    font-family: inherit;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
   }
 }
 
