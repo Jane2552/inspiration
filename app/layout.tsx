@@ -1,6 +1,21 @@
 import { Analytics } from '@vercel/analytics/next'
+import { Huninn, Zen_Maru_Gothic } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+
+const zenMaruGothic = Zen_Maru_Gothic({
+  weight: '400',
+  subsets: ['latin', 'japanese'],
+  display: 'swap',
+  variable: '--font-zen-maru',
+})
+
+const huninn = Huninn({
+  weight: '400',
+  subsets: ['latin', 'chinese-traditional'],
+  display: 'swap',
+  variable: '--font-huninn',
+})
 
 export const metadata: Metadata = {
   title: '靈感盲盒｜收藏日常靈光',
@@ -23,8 +38,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="zh-Hant">
-      <body className="antialiased">
+    <html lang="zh-Hant" className={`${zenMaruGothic.variable} ${huninn.variable}`}>
+      <body className={`${zenMaruGothic.className} font-sans antialiased`}>
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
