@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, Download, Lightbulb, Pencil, Plus, Shuffle, Trash2, X } from 'lucide-react'
 import { downloadArtworkJpeg, downloadArtworksZip } from '@/lib/artwork-files'
 import { exportInspirationsExcel, exportInspirationsWord } from '@/lib/inspiration-export'
 import { VaultList, type Inspiration } from '@/components/vault-list'
@@ -14,7 +14,7 @@ const ARTWORKS_KEY = 'myArtworks'
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const DEFAULT_HERO = { id: 'default-hero', src: '/inspiration-moment.png', alt: '斑駁樹影下的野餐布、茶杯與筆記本' }
 
-type Artwork = { id: string; dataUrl: string; date: string; caption: string }
+type Artwork = { id: string; dataUrl: string; date: string; caption: string; tags: string[] }
 
 function shuffle<T,>(items: T[]) {
   const result = [...items]
@@ -46,6 +46,11 @@ export default function Page() {
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [uploadPreview, setUploadPreview] = useState('')
   const [uploadCaption, setUploadCaption] = useState('')
+  const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [editingArtwork, setEditingArtwork] = useState<Artwork | null>(null)
+  const [previewArtwork, setPreviewArtwork] = useState<Artwork | null>(null)
+  const [editCaption, setEditCaption] = useState('')
+  const [editTags, setEditTags] = useState<string[]>([])
   const [uploadDragOver, setUploadDragOver] = useState(false)
   const artworkInputRef = useRef<HTMLInputElement>(null)
 
@@ -67,7 +72,8 @@ export default function Page() {
           setArtworks(parsedArtworks.flatMap((item) => {
             if (typeof item?.id !== 'string' || typeof item?.dataUrl !== 'string' || typeof item?.date !== 'string') return []
             if (item.caption !== undefined && typeof item.caption !== 'string') return []
-            return [{ id: item.id, dataUrl: item.dataUrl, date: item.date, caption: item.caption ?? '' }]
+            const tags = Array.isArray(item.tags) ? item.tags.filter((tag: unknown): tag is string => typeof tag === 'string') : []
+            return [{ id: item.id, dataUrl: item.dataUrl, date: item.date, caption: item.caption ?? '', tags }]
           }))
         }
       }
@@ -132,6 +138,7 @@ export default function Page() {
   function resetUpload() {
     setUploadPreview('')
     setUploadCaption('')
+    setSelectedTags([])
     setUploadDragOver(false)
   }
 
@@ -142,7 +149,7 @@ export default function Page() {
 
   function saveArtwork() {
     if (!uploadPreview || !ready) return
-    setArtworks((current) => [{ id: crypto.randomUUID(), dataUrl: uploadPreview, date: new Date().toISOString(), caption: uploadCaption.trim() }, ...current])
+    setArtworks((current) => [{ id: crypto.randomUUID(), dataUrl: uploadPreview, date: new Date().toISOString(), caption: uploadCaption.trim(), tags: selectedTags }, ...current])
     setHeroIndex(0)
     setHeroTick((tick) => tick + 1)
     closeUpload()
@@ -196,6 +203,27 @@ export default function Page() {
   function deleteIdea(id: string) {
     setIdeas((current) => current.filter((idea) => idea.id !== id))
     setDrawn((current) => current.filter((idea) => idea.id !== id))
+  }
+
+  function appendDrawnTags(current: string[]) {
+    const next = [...current]
+    for (const idea of drawn) {
+      const text = idea.text.trim()
+      if (text && !next.includes(text)) next.push(text)
+    }
+    return next
+  }
+
+  function openArtworkEditor(artwork: Artwork) {
+    setEditingArtwork(artwork)
+    setEditCaption(artwork.caption)
+    setEditTags([...artwork.tags])
+  }
+
+  function saveArtworkEdit() {
+    if (!editingArtwork) return
+    setArtworks((current) => current.map((artwork) => artwork.id === editingArtwork.id ? { ...artwork, caption: editCaption.trim(), tags: editTags } : artwork))
+    setEditingArtwork(null)
   }
 
   function deleteArtwork(id: string) {
@@ -430,14 +458,26 @@ export default function Page() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {artworks.map((artwork, index) => (
                   <figure key={artwork.id} className="min-w-0">
-                    <img src={artwork.dataUrl} alt={artwork.caption || '上傳的作品'} className="aspect-square w-full object-cover" />
+                    <button type="button" onClick={() => setPreviewArtwork(artwork)} aria-label="預覽作品" className="block w-full">
+                      <img src={artwork.dataUrl} alt={artwork.caption || '上傳的作品'} className="aspect-square w-full object-cover" />
+                    </button>
                     {artwork.caption ? <p className="mt-2 line-clamp-2 text-[12px] leading-5 text-[#41443d]">{artwork.caption}</p> : null}
+                    {artwork.tags.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {artwork.tags.map((tag) => <span key={tag} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{tag}</span>)}
+                      </div>
+                    )}
                     <figcaption className="mt-2 flex items-center justify-between gap-2 text-[10px] tracking-[0.08em] text-[#9da096]">
                       <time dateTime={artwork.date}>{formatDate(artwork.date)}</time>
-                      <span className="flex items-center gap-3">
-                        <button type="button" onClick={() => downloadOneArtwork(artwork, index)} className="border-b border-[#c5c8bf] text-[11px] tracking-[0.06em] text-[#5f6758] transition hover:text-[#34372f]">下載</button>
-                        <button type="button" onClick={() => deleteArtwork(artwork.id)} aria-label="刪除作品" className="flex size-7 items-center justify-center text-[#a0a399] transition hover:text-[#655e55]">
-                          <Trash2 size={13} strokeWidth={1.5} />
+                      <span className="flex items-center gap-0.5">
+                        <button type="button" onClick={() => downloadOneArtwork(artwork, index)} aria-label="下載作品" className="flex size-7 items-center justify-center text-gray-500 transition hover:text-gray-800">
+                          <Download size={16} strokeWidth={1.5} />
+                        </button>
+                        <button type="button" onClick={() => openArtworkEditor(artwork)} aria-label="編輯作品" className="flex size-7 items-center justify-center text-gray-500 transition hover:text-gray-800">
+                          <Pencil size={16} strokeWidth={1.5} />
+                        </button>
+                        <button type="button" onClick={() => deleteArtwork(artwork.id)} aria-label="刪除作品" className="flex size-7 items-center justify-center text-gray-500 transition hover:text-gray-800">
+                          <Trash2 size={16} strokeWidth={1.5} />
                         </button>
                       </span>
                     </figcaption>
@@ -480,9 +520,53 @@ export default function Page() {
             <span className="sr-only">作品靈感標籤</span>
             <textarea value={uploadCaption} onChange={(event) => setUploadCaption(event.target.value)} placeholder="為這張作品加上靈感標籤..." rows={3} className="w-full resize-y border-0 border-b border-[#dfe1da] bg-transparent px-0 py-3 text-[15px] leading-7 text-[#34372f] outline-none placeholder:text-[#b0b2aa] focus:border-[#8d9684]" />
           </label>
+          {drawn.length > 0 && (
+            <button type="button" onClick={() => setSelectedTags(appendDrawnTags)} className="inline-flex w-fit items-center gap-2 text-xs text-[#5f6758] transition hover:text-[#34372f]"><ClipboardPaste size={15} strokeWidth={1.5} />貼上抽取內容</button>
+          )}
+          {selectedTags.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {selectedTags.map((tag, index) => (
+                <span key={`${tag}-${index}`} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                  {tag}
+                  <button type="button" onClick={() => setSelectedTags((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`移除標籤：${tag}`} className="text-gray-400 transition hover:text-gray-700">x</button>
+                </span>
+              ))}
+            </div>
+          )}
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={closeUpload}>取消</Button>
             <Button type="button" disabled={!uploadPreview} onClick={saveArtwork}>保存</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editingArtwork !== null} onOpenChange={(open) => { if (!open) setEditingArtwork(null) }}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>編輯作品</DialogTitle>
+            <DialogDescription>修改這張作品的說明和標籤。</DialogDescription>
+          </DialogHeader>
+          {editingArtwork && <img src={editingArtwork.dataUrl} alt={editCaption || '作品預覽'} className="max-h-64 w-full object-contain" />}
+          <label className="block text-left">
+            <span className="sr-only">作品說明</span>
+            <textarea value={editCaption} onChange={(event) => setEditCaption(event.target.value)} placeholder="為這張作品加上靈感標籤..." rows={3} className="w-full resize-y border-0 border-b border-[#dfe1da] bg-transparent px-0 py-3 text-[15px] leading-7 text-[#34372f] outline-none placeholder:text-[#b0b2aa] focus:border-[#8d9684]" />
+          </label>
+          {drawn.length > 0 && (
+            <button type="button" onClick={() => setEditTags(appendDrawnTags)} className="inline-flex w-fit items-center gap-2 text-xs text-[#5f6758] transition hover:text-[#34372f]"><ClipboardPaste size={15} strokeWidth={1.5} />貼上抽取內容</button>
+          )}
+          {editTags.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {editTags.map((tag, index) => (
+                <span key={`${tag}-${index}`} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                  {tag}
+                  <button type="button" onClick={() => setEditTags((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`移除標籤：${tag}`} className="text-gray-400 transition hover:text-gray-700">x</button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="outline" onClick={() => setEditingArtwork(null)}>取消</Button>
+            <Button type="button" onClick={saveArtworkEdit}>保存</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -495,6 +579,14 @@ export default function Page() {
       >
         <ArrowUp size={18} strokeWidth={1.5} aria-hidden="true" />
       </button>
+      {previewArtwork && (
+        <div role="dialog" aria-modal="true" aria-label="作品預覽" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-6" onClick={() => setPreviewArtwork(null)}>
+          <button type="button" onClick={() => setPreviewArtwork(null)} aria-label="關閉預覽" className="absolute top-5 right-5 text-white">
+            <X size={22} strokeWidth={1.5} />
+          </button>
+          <img src={previewArtwork.dataUrl} alt={previewArtwork.caption || '作品預覽'} onClick={(event) => event.stopPropagation()} className="max-h-[90vh] max-w-[90vw] object-contain" />
+        </div>
+      )}
     </main>
   )
 }
