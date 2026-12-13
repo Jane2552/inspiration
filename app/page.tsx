@@ -6,6 +6,7 @@ import { downloadArtworkJpeg, downloadArtworksZip } from '@/lib/artwork-files'
 import { exportInspirationsExcel, exportInspirationsWord } from '@/lib/inspiration-export'
 import { VaultList, type Inspiration } from '@/components/vault-list'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 const STORAGE_KEY = 'inspiration-vault-v1'
 const DRAW_COUNT_KEY = 'inspiration-vault-draw-count'
@@ -13,7 +14,7 @@ const ARTWORKS_KEY = 'myArtworks'
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const DEFAULT_HERO = { id: 'default-hero', src: '/inspiration-moment.png', alt: '斑駁樹影下的野餐布、茶杯與筆記本' }
 
-type Artwork = { id: string; dataUrl: string; date: string }
+type Artwork = { id: string; dataUrl: string; date: string; caption: string }
 
 function shuffle<T,>(items: T[]) {
   const result = [...items]
@@ -42,6 +43,10 @@ export default function Page() {
   const [heroPaused, setHeroPaused] = useState(false)
   const [heroTick, setHeroTick] = useState(0)
   const [ready, setReady] = useState(false)
+  const [isUploadOpen, setIsUploadOpen] = useState(false)
+  const [uploadPreview, setUploadPreview] = useState('')
+  const [uploadCaption, setUploadCaption] = useState('')
+  const [uploadDragOver, setUploadDragOver] = useState(false)
   const artworkInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -59,7 +64,11 @@ export default function Page() {
       if (savedArtworks) {
         const parsedArtworks: unknown = JSON.parse(savedArtworks)
         if (Array.isArray(parsedArtworks)) {
-          setArtworks(parsedArtworks.filter((item): item is Artwork => typeof item?.id === 'string' && typeof item?.dataUrl === 'string' && typeof item?.date === 'string'))
+          setArtworks(parsedArtworks.flatMap((item) => {
+            if (typeof item?.id !== 'string' || typeof item?.dataUrl !== 'string' || typeof item?.date !== 'string') return []
+            if (item.caption !== undefined && typeof item.caption !== 'string') return []
+            return [{ id: item.id, dataUrl: item.dataUrl, date: item.date, caption: item.caption ?? '' }]
+          }))
         }
       }
     } catch (error) {
@@ -87,10 +96,7 @@ export default function Page() {
     }
   }, [artworks, ready])
 
-  function handleArtworkChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file || !ready) return
+  function readArtworkFile(file: File) {
     if (!file.type.startsWith('image/')) {
       console.error('Rejected non-image file', file.type)
       window.alert('請選擇圖片檔案。')
@@ -111,15 +117,39 @@ export default function Page() {
         console.error('Unexpected FileReader result', reader.result)
         return
       }
-      setArtworks((current) => [{ id: crypto.randomUUID(), dataUrl: reader.result as string, date: new Date().toISOString() }, ...current])
-      setHeroIndex(0)
-      setHeroTick((tick) => tick + 1)
+      setUploadPreview(reader.result)
     }
     reader.readAsDataURL(file)
   }
 
+  function handleArtworkChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    readArtworkFile(file)
+  }
+
+  function resetUpload() {
+    setUploadPreview('')
+    setUploadCaption('')
+    setUploadDragOver(false)
+  }
+
+  function closeUpload() {
+    setIsUploadOpen(false)
+    resetUpload()
+  }
+
+  function saveArtwork() {
+    if (!uploadPreview || !ready) return
+    setArtworks((current) => [{ id: crypto.randomUUID(), dataUrl: uploadPreview, date: new Date().toISOString(), caption: uploadCaption.trim() }, ...current])
+    setHeroIndex(0)
+    setHeroTick((tick) => tick + 1)
+    closeUpload()
+  }
+
   const heroSlides = [
-    ...artworks.map((artwork) => ({ id: artwork.id, src: artwork.dataUrl, alt: '上傳的作品' })),
+    ...artworks.map((artwork) => ({ id: artwork.id, src: artwork.dataUrl, alt: artwork.caption || '上傳的作品' })),
     DEFAULT_HERO,
   ]
 
@@ -256,10 +286,9 @@ export default function Page() {
                 </button>
               </>
             )}
-            <button type="button" onClick={() => artworkInputRef.current?.click()} aria-label="上傳圖片" className="absolute bottom-3 right-3 z-30 flex size-9 items-center justify-center rounded-full bg-white/40 text-gray-600 shadow-sm backdrop-blur-sm transition hover:bg-white/90 hover:text-gray-700 sm:bottom-5 sm:right-5">
+            <button type="button" onClick={() => setIsUploadOpen(true)} aria-label="上傳作品" className="absolute bottom-3 right-3 z-30 flex size-9 items-center justify-center rounded-full bg-white/40 text-gray-600 shadow-sm backdrop-blur-sm transition hover:bg-white/90 hover:text-gray-700 sm:bottom-5 sm:right-5">
               <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
-            <input ref={artworkInputRef} type="file" accept="image/*" className="hidden" onChange={handleArtworkChange} />
           </div>
           <div className="flex flex-col gap-2 pt-3 text-[10px] tracking-[0.08em] text-[#777b72] sm:flex-row sm:items-center sm:justify-between">
             <span>collect a little moment, keep it for later.</span>
@@ -401,7 +430,8 @@ export default function Page() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {artworks.map((artwork, index) => (
                   <figure key={artwork.id} className="min-w-0">
-                    <img src={artwork.dataUrl} alt="上傳的作品" className="aspect-square w-full object-cover" />
+                    <img src={artwork.dataUrl} alt={artwork.caption || '上傳的作品'} className="aspect-square w-full object-cover" />
+                    {artwork.caption ? <p className="mt-2 line-clamp-2 text-[12px] leading-5 text-[#41443d]">{artwork.caption}</p> : null}
                     <figcaption className="mt-2 flex items-center justify-between gap-2 text-[10px] tracking-[0.08em] text-[#9da096]">
                       <time dateTime={artwork.date}>{formatDate(artwork.date)}</time>
                       <span className="flex items-center gap-3">
@@ -417,6 +447,42 @@ export default function Page() {
             ) : (
               <p className="py-10 text-center text-xs tracking-[0.06em] text-[#999d92]">暫時未有任何作品</p>
             )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isUploadOpen} onOpenChange={(open) => { if (!open) closeUpload() }}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>上傳作品</DialogTitle>
+            <DialogDescription>選擇一張圖片，並為它寫下一句靈感。</DialogDescription>
+          </DialogHeader>
+          <button
+            type="button"
+            onClick={() => artworkInputRef.current?.click()}
+            onDragOver={(event) => {
+              event.preventDefault()
+              setUploadDragOver(true)
+            }}
+            onDragLeave={() => setUploadDragOver(false)}
+            onDrop={(event) => {
+              event.preventDefault()
+              setUploadDragOver(false)
+              const file = event.dataTransfer.files?.[0]
+              if (file) readArtworkFile(file)
+            }}
+            className={`flex min-h-52 w-full items-center justify-center border border-dashed px-4 py-6 text-sm text-[#767b70] transition ${uploadDragOver ? 'border-[#67725f] bg-[#f7f8f4]' : 'border-[#c5c8bf]'}`}
+          >
+            {uploadPreview ? <img src={uploadPreview} alt="作品預覽" className="max-h-64 w-full object-contain" /> : '點擊或拖拽圖片到此處'}
+          </button>
+          <input ref={artworkInputRef} type="file" accept="image/*" className="hidden" onChange={handleArtworkChange} />
+          <label className="block text-left">
+            <span className="sr-only">作品靈感標籤</span>
+            <textarea value={uploadCaption} onChange={(event) => setUploadCaption(event.target.value)} placeholder="為這張作品加上靈感標籤..." rows={3} className="w-full resize-y border-0 border-b border-[#dfe1da] bg-transparent px-0 py-3 text-[15px] leading-7 text-[#34372f] outline-none placeholder:text-[#b0b2aa] focus:border-[#8d9684]" />
+          </label>
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="outline" onClick={closeUpload}>取消</Button>
+            <Button type="button" disabled={!uploadPreview} onClick={saveArtwork}>保存</Button>
           </div>
         </DialogContent>
       </Dialog>
