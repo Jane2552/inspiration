@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ClipboardPaste, D
 import { downloadArtworkJpeg, downloadArtworksZip } from '@/lib/artwork-files'
 import { exportInspirationsExcel, exportInspirationsWord } from '@/lib/inspiration-export'
 import { HeroMarquee } from '@/components/hero-marquee'
-import { VaultList, type Inspiration } from '@/components/vault-list'
+import { VaultCheck, VaultList, type Inspiration } from '@/components/vault-list'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -37,6 +37,8 @@ export default function Page() {
   const [drawn, setDrawn] = useState<Inspiration[]>([])
   const [drawCount, setDrawCount] = useState(3)
   const [isVaultOpen, setIsVaultOpen] = useState(false)
+  const [vaultEditing, setVaultEditing] = useState(false)
+  const [selectedIdeaIds, setSelectedIdeaIds] = useState<string[]>([])
   const [isWorksOpen, setIsWorksOpen] = useState(false)
   const [artworks, setArtworks] = useState<Artwork[]>([])
   const [ready, setReady] = useState(false)
@@ -184,6 +186,29 @@ export default function Page() {
   function deleteIdea(id: string) {
     setIdeas((current) => current.filter((idea) => idea.id !== id))
     setDrawn((current) => current.filter((idea) => idea.id !== id))
+    setSelectedIdeaIds((current) => current.filter((item) => item !== id))
+  }
+
+  function exitVaultEdit() {
+    setVaultEditing(false)
+    setSelectedIdeaIds([])
+  }
+
+  function toggleIdeaSelection(id: string) {
+    setSelectedIdeaIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
+  }
+
+  function toggleSelectAllIdeas() {
+    setSelectedIdeaIds(selectedIdeaIds.length === ideas.length ? [] : ideas.map((idea) => idea.id))
+  }
+
+  function deleteSelectedIdeas() {
+    if (!selectedIdeaIds.length) return
+    if (!window.confirm(`確定刪除選中的 ${selectedIdeaIds.length} 條靈感？`)) return
+    const ids = new Set(selectedIdeaIds)
+    setIdeas((current) => current.filter((idea) => !ids.has(idea.id)))
+    setDrawn((current) => current.filter((idea) => !ids.has(idea.id)))
+    exitVaultEdit()
   }
 
   function appendDrawnTags(current: string[]) {
@@ -376,27 +401,43 @@ export default function Page() {
         </footer>
       </div>
 
-      <Dialog open={isVaultOpen} onOpenChange={setIsVaultOpen}>
+      <Dialog open={isVaultOpen} onOpenChange={(open) => { setIsVaultOpen(open); if (!open) exitVaultEdit() }}>
         <DialogContent className="flex max-h-[80vh] flex-col overflow-hidden">
           <DialogHeader>
-            <p className="text-[10px] tracking-[0.18em] text-[#999d92]">03 — YOUR COLLECTION</p>
-            <DialogTitle>靈感倉庫</DialogTitle>
-            <div className="flex items-center justify-between gap-4">
-              <DialogDescription aria-live="polite">
-                目前總共有 <span className="tabular-nums text-[#34372f]">{ready ? ideas.length : '—'}</span> 條靈感
-              </DialogDescription>
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger className="shrink-0 border-b border-[#383c34] text-[11px] tracking-[0.06em] text-[#34372f] transition hover:text-[#78836e]">匯出</DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => exportIdeas('excel')}>匯出為 Excel (.xlsx)</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => exportIdeas('word')}>匯出為 Word (.docx)</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[10px] tracking-[0.18em] text-[#999d92]">03 — YOUR COLLECTION</p>
+                <DialogTitle>靈感倉庫</DialogTitle>
+                <DialogDescription aria-live="polite" className="mt-1.5">
+                  目前總共有 <span className="tabular-nums text-[#34372f]">{ready ? ideas.length : '—'}</span> 條靈感
+                </DialogDescription>
+                {vaultEditing && (
+                  <div className="mt-3">
+                    <VaultCheck checked={ideas.length > 0 && selectedIdeaIds.length === ideas.length} indeterminate={selectedIdeaIds.length > 0 && selectedIdeaIds.length < ideas.length} onChange={toggleSelectAllIdeas} label="全選" text="全選" />
+                  </div>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-3 pt-5">
+                <button type="button" onClick={() => vaultEditing ? exitVaultEdit() : setVaultEditing(true)} aria-pressed={vaultEditing} className="shrink-0 border-b border-[#383c34] text-[11px] tracking-[0.06em] text-[#34372f] transition hover:text-[#78836e]">批量刪除</button>
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger className="shrink-0 border-b border-[#383c34] text-[11px] tracking-[0.06em] text-[#34372f] transition hover:text-[#78836e]">匯出</DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => exportIdeas('excel')}>匯出為 Excel (.xlsx)</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => exportIdeas('word')}>匯出為 Word (.docx)</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#ecece8]">
-            <VaultList ideas={ideas} onDelete={deleteIdea} />
+            <VaultList ideas={ideas} onDelete={deleteIdea} editing={vaultEditing} selectedIds={selectedIdeaIds} onToggle={toggleIdeaSelection} />
           </div>
+          {vaultEditing && (
+            <div className="sticky bottom-0 flex items-center justify-end gap-8 border-t border-[#ecece8] bg-white pt-4">
+              <button type="button" onClick={deleteSelectedIdeas} disabled={selectedIdeaIds.length === 0} className="text-[12px] tracking-[0.06em] text-red-500 transition hover:text-red-600 disabled:text-gray-300">刪除</button>
+              <button type="button" onClick={exitVaultEdit} className="text-[12px] tracking-[0.06em] text-[#34372f] transition hover:text-[#78836e]">取消</button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
