@@ -321,7 +321,12 @@ export default function Page() {
                 條
               </label>
             </div>
-            <button type="button" onClick={drawIdeas} className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-3 border border-[#353a32] bg-white/75 px-5 text-[13px] tracking-[0.08em] transition hover:bg-[#353a32] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#87917c] sm:w-auto sm:min-w-56"><Shuffle size={15} strokeWidth={1.5} />隨機抽取靈感</button>
+            <div className="mt-7 flex items-center justify-between gap-4">
+              <button type="button" onClick={drawIdeas} className="inline-flex min-h-12 items-center justify-center gap-3 border border-[#353a32] bg-white/75 px-5 text-[13px] tracking-[0.08em] transition hover:bg-[#353a32] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#87917c] sm:min-w-56"><Shuffle size={15} strokeWidth={1.5} />隨機抽取靈感</button>
+              <button type="button" onClick={() => setDrawn([])} disabled={drawn.length === 0} aria-label="清空抽取結果" className="flex size-11 shrink-0 items-center justify-center rounded-full text-[#a0a399] transition hover:bg-[#eef0ea] hover:text-[#655e55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a4ad98] disabled:pointer-events-none disabled:opacity-30">
+                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
             <div aria-live="polite" className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {drawn.map((idea, index) => (
                 <article key={`${idea.id}-${index}`} className="idea-reveal flex min-h-36 flex-col justify-between border border-[#e4e6df] bg-white/90 p-5 sm:min-h-40" style={{ animationDelay: `${index * 100}ms` }}>
