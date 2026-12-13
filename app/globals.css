@@ -181,8 +181,25 @@ body * {
   font-synthesis: none;
 }
 
+.hero-marquee {
+  animation: hero-marquee var(--hero-duration, 24s) linear infinite;
+}
+
+.hero-marquee:hover {
+  animation-play-state: paused;
+}
+
 .idea-reveal {
   animation: idea-reveal 520ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+@keyframes hero-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 @keyframes idea-reveal {

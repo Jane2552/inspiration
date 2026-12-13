@@ -1,12 +1,19 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpRight, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
+import { downloadArtworkJpeg, downloadArtworksZip } from '@/lib/artwork-files'
+import { exportInspirationsExcel, exportInspirationsWord } from '@/lib/inspiration-export'
+import { VaultList, type Inspiration } from '@/components/vault-list'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-
-type Inspiration = { id: string; text: string; createdAt?: string }
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 const STORAGE_KEY = 'inspiration-vault-v1'
 const DRAW_COUNT_KEY = 'inspiration-vault-draw-count'
+const ARTWORKS_KEY = 'myArtworks'
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024
+const DEFAULT_HERO = { id: 'default-hero', src: '/inspiration-moment.png', alt: '斑駁樹影下的野餐布、茶杯與筆記本' }
+
+type Artwork = { id: string; dataUrl: string; date: string }
 
 function shuffle<T,>(items: T[]) {
   const result = [...items]
@@ -29,7 +36,13 @@ export default function Page() {
   const [drawn, setDrawn] = useState<Inspiration[]>([])
   const [drawCount, setDrawCount] = useState(3)
   const [isVaultOpen, setIsVaultOpen] = useState(false)
+  const [isWorksOpen, setIsWorksOpen] = useState(false)
+  const [artworks, setArtworks] = useState<Artwork[]>([])
+  const [heroIndex, setHeroIndex] = useState(0)
+  const [heroPaused, setHeroPaused] = useState(false)
+  const [heroTick, setHeroTick] = useState(0)
   const [ready, setReady] = useState(false)
+  const artworkInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     try {
@@ -42,7 +55,15 @@ export default function Page() {
       }
       const savedCount = Number(window.localStorage.getItem(DRAW_COUNT_KEY))
       if (Number.isInteger(savedCount) && savedCount >= 1 && savedCount <= 10) setDrawCount(savedCount)
-    } catch {
+      const savedArtworks = window.localStorage.getItem(ARTWORKS_KEY)
+      if (savedArtworks) {
+        const parsedArtworks: unknown = JSON.parse(savedArtworks)
+        if (Array.isArray(parsedArtworks)) {
+          setArtworks(parsedArtworks.filter((item): item is Artwork => typeof item?.id === 'string' && typeof item?.dataUrl === 'string' && typeof item?.date === 'string'))
+        }
+      }
+    } catch (error) {
+      console.error('Failed to read localStorage', error)
       window.localStorage.removeItem(STORAGE_KEY)
     }
     setReady(true)
@@ -55,6 +76,65 @@ export default function Page() {
   useEffect(() => {
     if (ready) window.localStorage.setItem(DRAW_COUNT_KEY, String(drawCount))
   }, [drawCount, ready])
+
+  useEffect(() => {
+    if (!ready) return
+    try {
+      window.localStorage.setItem(ARTWORKS_KEY, JSON.stringify(artworks))
+    } catch (error) {
+      console.error('Failed to save artworks', error)
+      window.alert('圖片太大，瀏覽器存不下。請換一張較小的圖片。')
+    }
+  }, [artworks, ready])
+
+  function handleArtworkChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !ready) return
+    if (!file.type.startsWith('image/')) {
+      console.error('Rejected non-image file', file.type)
+      window.alert('請選擇圖片檔案。')
+      return
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      console.error('Image exceeds 2MB', file.size)
+      window.alert('圖片不能超過 2MB，請選擇較小的檔案。')
+      return
+    }
+    const reader = new FileReader()
+    reader.onerror = () => {
+      console.error('Failed to read image', reader.error)
+      window.alert('讀取圖片失敗，請再試一次。')
+    }
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        console.error('Unexpected FileReader result', reader.result)
+        return
+      }
+      setArtworks((current) => [{ id: crypto.randomUUID(), dataUrl: reader.result as string, date: new Date().toISOString() }, ...current])
+      setHeroIndex(0)
+      setHeroTick((tick) => tick + 1)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const heroSlides = [
+    ...artworks.map((artwork) => ({ id: artwork.id, src: artwork.dataUrl, alt: '上傳的作品' })),
+    DEFAULT_HERO,
+  ]
+
+  useEffect(() => {
+    if (heroSlides.length < 2 || heroPaused) return
+    const timer = window.setInterval(() => {
+      setHeroIndex((current) => (current + 1) % heroSlides.length)
+    }, 8000)
+    return () => window.clearInterval(timer)
+  }, [heroPaused, heroSlides.length, heroTick])
+
+  function stepHero(direction: -1 | 1) {
+    setHeroIndex((current) => (current + direction + heroSlides.length) % heroSlides.length)
+    setHeroTick((tick) => tick + 1)
+  }
 
   function persistDraft() {
     const text = draft.trim()
@@ -88,6 +168,48 @@ export default function Page() {
     setDrawn((current) => current.filter((idea) => idea.id !== id))
   }
 
+  function deleteArtwork(id: string) {
+    setArtworks((current) => current.filter((artwork) => artwork.id !== id))
+    setHeroIndex(0)
+    setHeroTick((tick) => tick + 1)
+  }
+
+  async function downloadOneArtwork(artwork: Artwork, index: number) {
+    try {
+      await downloadArtworkJpeg(artwork, index)
+    } catch (error) {
+      console.error('Failed to download artwork', error)
+      window.alert('下載失敗，請再試一次。')
+    }
+  }
+
+  async function downloadAllArtworks() {
+    if (!artworks.length) {
+      window.alert('暫時未有任何作品。')
+      return
+    }
+    try {
+      await downloadArtworksZip(artworks)
+    } catch (error) {
+      console.error('Failed to download artworks', error)
+      window.alert('批量下載失敗，請再試一次。')
+    }
+  }
+
+  async function exportIdeas(kind: 'excel' | 'word') {
+    if (!ideas.length) {
+      window.alert('倉庫還是空的，先記下第一個靈感吧。')
+      return
+    }
+    try {
+      if (kind === 'excel') exportInspirationsExcel(ideas)
+      else await exportInspirationsWord(ideas)
+    } catch (error) {
+      console.error('Failed to export inspirations', error)
+      window.alert('匯出失敗，請再試一次。')
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#f8f8f6] text-[#262823]">
       <div className="mx-auto max-w-[1240px] bg-white px-5 pb-12 sm:px-9 lg:px-14">
@@ -99,14 +221,41 @@ export default function Page() {
           <nav aria-label="主要導覽" className="flex flex-row items-center gap-6 text-sm tracking-[0.06em]">
             <a className="transition hover:text-[#87927c]" href="#input">輸入</a>
             <a className="transition hover:text-[#87927c]" href="#draw">抽取</a>
-            <button type="button" className="transition hover:text-[#87927c]" onClick={() => setIsVaultOpen(true)}>管理</button>
+            <DropdownMenu>
+              <DropdownMenuTrigger className="transition hover:text-[#87927c] data-popup-open:text-[#67725f]">管理</DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onClick={() => setIsVaultOpen(true)}>靈感倉庫</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setIsWorksOpen(true)}>作品倉庫</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
         </header>
 
         <section id="top" className="pt-5 sm:pt-8">
-          <div className="relative overflow-hidden bg-[#e7eae4]">
-            <img src="/inspiration-moment.png" alt="斑駁樹影下的野餐布、茶杯與筆記本" className="h-[220px] w-full object-cover object-center sm:h-[clamp(320px,48vw,520px)]" />
-            <div className="absolute bottom-3 right-3 bg-white/90 px-3 py-1.5 text-[9px] tracking-[0.12em] text-[#555a50] sm:bottom-5 sm:right-5 sm:text-[10px]">日々の小さな発見</div>
+          <div className="relative overflow-hidden bg-[#e7eae4]" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
+            {artworks.length === 0 ? (
+              <img src={DEFAULT_HERO.src} alt={DEFAULT_HERO.alt} className="h-[220px] w-full object-cover object-center sm:h-[clamp(320px,48vw,520px)]" />
+            ) : (
+              <>
+                <div className="overflow-hidden">
+                  <div className="flex transition-transform duration-700 ease-out" style={{ width: `${heroSlides.length * 100}%`, transform: `translateX(-${(heroIndex * 100) / heroSlides.length}%)` }}>
+                    {heroSlides.map((slide) => (
+                      <img key={slide.id} src={slide.src} alt={slide.alt} className="h-[220px] w-0 min-w-0 flex-1 object-cover object-center sm:h-[clamp(320px,48vw,520px)]" />
+                    ))}
+                  </div>
+                </div>
+                <button type="button" onClick={() => stepHero(-1)} aria-label="上一張" className="absolute top-1/2 left-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-white/80 text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.16)] backdrop-blur-sm transition hover:bg-white sm:left-5">
+                  <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => stepHero(1)} aria-label="下一張" className="absolute top-1/2 right-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-white/80 text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.16)] backdrop-blur-sm transition hover:bg-white sm:right-5">
+                  <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </>
+            )}
+            <button type="button" onClick={() => artworkInputRef.current?.click()} aria-label="上傳圖片" className="absolute bottom-3 right-3 z-30 flex size-11 items-center justify-center rounded-full border border-white/80 bg-white/85 text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.16)] backdrop-blur-sm transition hover:bg-white sm:bottom-5 sm:right-5">
+              <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+            <input ref={artworkInputRef} type="file" accept="image/*" className="hidden" onChange={handleArtworkChange} />
           </div>
           <div className="flex flex-col gap-2 pt-3 text-[10px] tracking-[0.08em] text-[#777b72] sm:flex-row sm:items-center sm:justify-between">
             <span>collect a little moment, keep it for later.</span>
@@ -193,22 +342,58 @@ export default function Page() {
           <DialogHeader>
             <p className="text-[10px] tracking-[0.18em] text-[#999d92]">03 — YOUR COLLECTION</p>
             <DialogTitle>靈感倉庫</DialogTitle>
-            <DialogDescription aria-live="polite">
-              目前總共有 <span className="tabular-nums text-[#34372f]">{ready ? ideas.length : '—'}</span> 條靈感
-            </DialogDescription>
+            <div className="flex items-center justify-between gap-4">
+              <DialogDescription aria-live="polite">
+                目前總共有 <span className="tabular-nums text-[#34372f]">{ready ? ideas.length : '—'}</span> 條靈感
+              </DialogDescription>
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger className="shrink-0 border-b border-[#383c34] text-[11px] tracking-[0.06em] text-[#34372f] transition hover:text-[#78836e]">匯出</DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => exportIdeas('excel')}>匯出為 Excel (.xlsx)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => exportIdeas('word')}>匯出為 Word (.docx)</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#ecece8]">
-            {ideas.length ? ideas.map((idea) => (
-              <article key={idea.id} className="flex items-start justify-between gap-4 border-b border-[#ecece8] py-4">
-                <div className="min-w-0">
-                  <p className="whitespace-pre-wrap break-words text-[13px] leading-6 text-[#41443d]">{idea.text}</p>
-                  <time dateTime={idea.createdAt} className="mt-2 block text-[10px] tracking-[0.08em] text-[#9da096]">{formatDate(idea.createdAt)}</time>
-                </div>
-                <button type="button" onClick={() => deleteIdea(idea.id)} aria-label={`刪除靈感：${idea.text}`} className="flex size-9 shrink-0 items-center justify-center text-[#a0a399] transition hover:text-[#655e55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a4ad98]">
-                  <Trash2 size={14} strokeWidth={1.5} />
-                </button>
-              </article>
-            )) : <p className="py-6 text-xs text-[#999d92]">倉庫還是空的，先記下第一個靈感吧。</p>}
+            <VaultList ideas={ideas} onDelete={deleteIdea} />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isWorksOpen} onOpenChange={setIsWorksOpen}>
+        <DialogContent className="flex max-h-[80vh] flex-col overflow-hidden">
+          <DialogHeader>
+            <p className="text-[10px] tracking-[0.18em] text-[#999d92]">WORKS</p>
+            <DialogTitle>作品倉庫</DialogTitle>
+            <div className="flex items-center justify-between gap-4">
+              <DialogDescription aria-live="polite">
+                {artworks.length ? <>目前總共有 <span className="tabular-nums text-[#34372f]">{artworks.length}</span> 件作品</> : '暫時未有任何作品'}
+              </DialogDescription>
+              <button type="button" onClick={downloadAllArtworks} className="shrink-0 border-b border-[#383c34] text-[11px] tracking-[0.06em] text-[#34372f] transition hover:text-[#78836e]">批量下載</button>
+            </div>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#ecece8] py-4">
+            {artworks.length ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {artworks.map((artwork, index) => (
+                  <figure key={artwork.id} className="min-w-0">
+                    <img src={artwork.dataUrl} alt="上傳的作品" className="aspect-square w-full object-cover" />
+                    <figcaption className="mt-2 flex items-center justify-between gap-2 text-[10px] tracking-[0.08em] text-[#9da096]">
+                      <time dateTime={artwork.date}>{formatDate(artwork.date)}</time>
+                      <span className="flex items-center gap-3">
+                        <button type="button" onClick={() => downloadOneArtwork(artwork, index)} className="border-b border-[#c5c8bf] text-[11px] tracking-[0.06em] text-[#5f6758] transition hover:text-[#34372f]">下載</button>
+                        <button type="button" onClick={() => deleteArtwork(artwork.id)} aria-label="刪除作品" className="flex size-7 items-center justify-center text-[#a0a399] transition hover:text-[#655e55]">
+                          <Trash2 size={13} strokeWidth={1.5} />
+                        </button>
+                      </span>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            ) : (
+              <p className="py-10 text-center text-xs tracking-[0.06em] text-[#999d92]">暫時未有任何作品</p>
+            )}
           </div>
         </DialogContent>
       </Dialog>
