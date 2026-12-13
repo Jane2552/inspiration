@@ -248,16 +248,16 @@ export default function Page() {
                     ))}
                   </div>
                 </div>
-                <button type="button" onClick={() => stepHero(-1)} aria-label="上一張" className="absolute top-1/2 left-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#e4e6df] bg-white text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.12)] transition hover:border-[#c5c8bf] sm:left-5">
-                  <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+                <button type="button" onClick={() => stepHero(-1)} aria-label="上一張" className="absolute top-1/2 left-3 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/40 text-gray-600 shadow-sm backdrop-blur-sm transition hover:bg-white/90 hover:text-gray-700 sm:left-5">
+                  <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => stepHero(1)} aria-label="下一張" className="absolute top-1/2 right-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#e4e6df] bg-white text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.12)] transition hover:border-[#c5c8bf] sm:right-5">
-                  <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+                <button type="button" onClick={() => stepHero(1)} aria-label="下一張" className="absolute top-1/2 right-3 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/40 text-gray-600 shadow-sm backdrop-blur-sm transition hover:bg-white/90 hover:text-gray-700 sm:right-5">
+                  <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </>
             )}
-            <button type="button" onClick={() => artworkInputRef.current?.click()} aria-label="上傳圖片" className="absolute bottom-3 right-3 z-30 flex size-11 items-center justify-center rounded-full border border-[#e4e6df] bg-white text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.12)] transition hover:border-[#c5c8bf] sm:bottom-5 sm:right-5">
-              <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
+            <button type="button" onClick={() => artworkInputRef.current?.click()} aria-label="上傳圖片" className="absolute bottom-3 right-3 z-30 flex size-9 items-center justify-center rounded-full bg-white/40 text-gray-600 shadow-sm backdrop-blur-sm transition hover:bg-white/90 hover:text-gray-700 sm:bottom-5 sm:right-5">
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
             <input ref={artworkInputRef} type="file" accept="image/*" className="hidden" onChange={handleArtworkChange} />
           </div>
