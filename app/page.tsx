@@ -232,27 +232,31 @@ export default function Page() {
         </header>
 
         <section id="top" className="pt-5 sm:pt-8">
-          <div className="relative overflow-hidden bg-[#e7eae4]" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
+          <div className="relative h-[500px] w-full overflow-hidden bg-white" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
             {artworks.length === 0 ? (
-              <img src={DEFAULT_HERO.src} alt={DEFAULT_HERO.alt} className="h-[220px] w-full object-cover object-center sm:h-[clamp(320px,48vw,520px)]" />
+              <div className="flex h-full w-full items-center justify-center">
+                <img src={DEFAULT_HERO.src} alt={DEFAULT_HERO.alt} className="h-full w-full object-contain" />
+              </div>
             ) : (
               <>
-                <div className="overflow-hidden">
-                  <div className="flex transition-transform duration-700 ease-out" style={{ width: `${heroSlides.length * 100}%`, transform: `translateX(-${(heroIndex * 100) / heroSlides.length}%)` }}>
+                <div className="h-full overflow-hidden">
+                  <div className="flex h-full transition-transform duration-700 ease-out" style={{ width: `${heroSlides.length * 100}%`, transform: `translateX(-${(heroIndex * 100) / heroSlides.length}%)` }}>
                     {heroSlides.map((slide) => (
-                      <img key={slide.id} src={slide.src} alt={slide.alt} className="h-[220px] w-0 min-w-0 flex-1 object-cover object-center sm:h-[clamp(320px,48vw,520px)]" />
+                      <div key={slide.id} className="flex h-full w-0 min-w-0 flex-1 items-center justify-center">
+                        <img src={slide.src} alt={slide.alt} className="h-full w-full object-contain" />
+                      </div>
                     ))}
                   </div>
                 </div>
-                <button type="button" onClick={() => stepHero(-1)} aria-label="上一張" className="absolute top-1/2 left-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-white/80 text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.16)] backdrop-blur-sm transition hover:bg-white sm:left-5">
+                <button type="button" onClick={() => stepHero(-1)} aria-label="上一張" className="absolute top-1/2 left-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#e4e6df] bg-white text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.12)] transition hover:border-[#c5c8bf] sm:left-5">
                   <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => stepHero(1)} aria-label="下一張" className="absolute top-1/2 right-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-white/80 text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.16)] backdrop-blur-sm transition hover:bg-white sm:right-5">
+                <button type="button" onClick={() => stepHero(1)} aria-label="下一張" className="absolute top-1/2 right-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#e4e6df] bg-white text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.12)] transition hover:border-[#c5c8bf] sm:right-5">
                   <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </>
             )}
-            <button type="button" onClick={() => artworkInputRef.current?.click()} aria-label="上傳圖片" className="absolute bottom-3 right-3 z-30 flex size-11 items-center justify-center rounded-full border border-white/80 bg-white/85 text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.16)] backdrop-blur-sm transition hover:bg-white sm:bottom-5 sm:right-5">
+            <button type="button" onClick={() => artworkInputRef.current?.click()} aria-label="上傳圖片" className="absolute bottom-3 right-3 z-30 flex size-11 items-center justify-center rounded-full border border-[#e4e6df] bg-white text-[#34372f] shadow-[0_4px_16px_rgba(38,40,35,0.12)] transition hover:border-[#c5c8bf] sm:bottom-5 sm:right-5">
               <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>
             <input ref={artworkInputRef} type="file" accept="image/*" className="hidden" onChange={handleArtworkChange} />
