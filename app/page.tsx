@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Lightbulb, Plus, Shuffle, Trash2 } from 'lucide-react'
 import { downloadArtworkJpeg, downloadArtworksZip } from '@/lib/artwork-files'
 import { exportInspirationsExcel, exportInspirationsWord } from '@/lib/inspiration-export'
 import { VaultList, type Inspiration } from '@/components/vault-list'
@@ -314,12 +314,26 @@ export default function Page() {
                 <h2 className="text-[22px] tracking-[0.12em]">讓偶然，帶你遇見靈感。</h2>
                 <p className="mt-2 text-xs text-[#858980]">從自己的日常裡，抽出一點新的可能。</p>
               </div>
-              <label className="flex w-fit items-center gap-3 text-[11px] text-[#767b70]">每次抽取
-                <select aria-label="每次抽取數量" value={drawCount} onChange={(event) => setDrawCount(Number(event.target.value))} className="h-9 min-w-14 border-b border-[#9ca394] bg-transparent px-2 text-center text-sm text-[#34372f] outline-none focus:border-[#5f6956]">
-                  {Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
-                </select>
+              <div className="flex w-fit items-center gap-3 text-[11px] text-[#767b70]">每次抽取
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger aria-label="每次抽取數量" className="inline-flex h-9 min-w-10 items-center justify-center gap-1 rounded-none border-b border-gray-800 bg-transparent px-1.5 pb-1 text-sm text-[#34372f] shadow-none transition hover:bg-[#f4f5f1]">
+                    <span className="tabular-nums">{drawCount}</span>
+                    <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-24 border-gray-100 shadow-md">
+                    {Array.from({ length: 10 }, (_, index) => {
+                      const value = index + 1
+                      return (
+                        <DropdownMenuItem key={value} onClick={() => setDrawCount(value)} className="justify-between text-sm">
+                          <span className="tabular-nums">{value}</span>
+                          {drawCount === value ? <Check size={14} strokeWidth={1.5} aria-hidden="true" /> : <span className="size-3.5" aria-hidden="true" />}
+                        </DropdownMenuItem>
+                      )
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 條
-              </label>
+              </div>
             </div>
             <div className="mt-7 flex items-center justify-between gap-4">
               <button type="button" onClick={drawIdeas} className="inline-flex min-h-12 items-center justify-center gap-3 border border-[#353a32] bg-white/75 px-5 text-[13px] tracking-[0.08em] transition hover:bg-[#353a32] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#87917c] sm:min-w-56"><Shuffle size={15} strokeWidth={1.5} />隨機抽取靈感</button>
