@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, Download, Lightbulb, Pencil, Plus, Shuffle, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ClipboardPaste, Download, Lightbulb, Pencil, Plus, Shuffle, Trash2, X } from 'lucide-react'
 import { downloadArtworkJpeg, downloadArtworksZip } from '@/lib/artwork-files'
 import { exportInspirationsExcel, exportInspirationsWord } from '@/lib/inspiration-export'
+import { HeroMarquee } from '@/components/hero-marquee'
 import { VaultList, type Inspiration } from '@/components/vault-list'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -12,7 +13,6 @@ const STORAGE_KEY = 'inspiration-vault-v1'
 const DRAW_COUNT_KEY = 'inspiration-vault-draw-count'
 const ARTWORKS_KEY = 'myArtworks'
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
-const DEFAULT_HERO = { id: 'default-hero', src: '/inspiration-moment.png', alt: '斑駁樹影下的野餐布、茶杯與筆記本' }
 
 type Artwork = { id: string; dataUrl: string; date: string; caption: string; tags: string[] }
 
@@ -39,9 +39,6 @@ export default function Page() {
   const [isVaultOpen, setIsVaultOpen] = useState(false)
   const [isWorksOpen, setIsWorksOpen] = useState(false)
   const [artworks, setArtworks] = useState<Artwork[]>([])
-  const [heroIndex, setHeroIndex] = useState(0)
-  const [heroPaused, setHeroPaused] = useState(false)
-  const [heroTick, setHeroTick] = useState(0)
   const [ready, setReady] = useState(false)
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [uploadPreview, setUploadPreview] = useState('')
@@ -150,27 +147,11 @@ export default function Page() {
   function saveArtwork() {
     if (!uploadPreview || !ready) return
     setArtworks((current) => [{ id: crypto.randomUUID(), dataUrl: uploadPreview, date: new Date().toISOString(), caption: uploadCaption.trim(), tags: selectedTags }, ...current])
-    setHeroIndex(0)
-    setHeroTick((tick) => tick + 1)
     closeUpload()
   }
 
-  const heroSlides = [
-    ...artworks.map((artwork) => ({ id: artwork.id, src: artwork.dataUrl, alt: artwork.caption || '上傳的作品' })),
-    DEFAULT_HERO,
-  ]
-
-  useEffect(() => {
-    if (heroSlides.length < 2 || heroPaused) return
-    const timer = window.setInterval(() => {
-      setHeroIndex((current) => (current + 1) % heroSlides.length)
-    }, 8000)
-    return () => window.clearInterval(timer)
-  }, [heroPaused, heroSlides.length, heroTick])
-
-  function stepHero(direction: -1 | 1) {
-    setHeroIndex((current) => (current + direction + heroSlides.length) % heroSlides.length)
-    setHeroTick((tick) => tick + 1)
+  function deleteArtwork(id: string) {
+    setArtworks((current) => current.filter((artwork) => artwork.id !== id))
   }
 
   function persistDraft() {
@@ -224,12 +205,6 @@ export default function Page() {
     if (!editingArtwork) return
     setArtworks((current) => current.map((artwork) => artwork.id === editingArtwork.id ? { ...artwork, caption: editCaption.trim(), tags: editTags } : artwork))
     setEditingArtwork(null)
-  }
-
-  function deleteArtwork(id: string) {
-    setArtworks((current) => current.filter((artwork) => artwork.id !== id))
-    setHeroIndex(0)
-    setHeroTick((tick) => tick + 1)
   }
 
   async function downloadOneArtwork(artwork: Artwork, index: number) {
@@ -290,29 +265,13 @@ export default function Page() {
         </header>
 
         <section id="top" className="pt-5 sm:pt-8">
-          <div className="relative h-[500px] w-full overflow-hidden bg-white" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
+          <div className="relative h-[500px] w-full overflow-hidden bg-white">
             {artworks.length === 0 ? (
-              <div className="flex h-full w-full items-center justify-center">
-                <img src={DEFAULT_HERO.src} alt={DEFAULT_HERO.alt} className="h-full w-full object-contain" />
+              <div className="flex h-full w-full items-center justify-center border-2 border-dashed border-gray-200 bg-gray-50">
+                <p className="text-xs tracking-[0.06em] text-gray-400">尚未有作品，點擊右下角 + 上傳</p>
               </div>
             ) : (
-              <>
-                <div className="h-full overflow-hidden">
-                  <div className="flex h-full transition-transform duration-700 ease-out" style={{ width: `${heroSlides.length * 100}%`, transform: `translateX(-${(heroIndex * 100) / heroSlides.length}%)` }}>
-                    {heroSlides.map((slide) => (
-                      <div key={slide.id} className="flex h-full w-0 min-w-0 flex-1 items-center justify-center">
-                        <img src={slide.src} alt={slide.alt} className="h-full w-full object-contain" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <button type="button" onClick={() => stepHero(-1)} aria-label="上一張" className="absolute top-1/2 left-3 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/40 text-gray-600 shadow-sm backdrop-blur-sm transition hover:bg-white/90 hover:text-gray-700 sm:left-5">
-                  <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
-                </button>
-                <button type="button" onClick={() => stepHero(1)} aria-label="下一張" className="absolute top-1/2 right-3 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/40 text-gray-600 shadow-sm backdrop-blur-sm transition hover:bg-white/90 hover:text-gray-700 sm:right-5">
-                  <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
-                </button>
-              </>
+              <HeroMarquee slides={artworks.map((artwork) => ({ id: artwork.id, src: artwork.dataUrl, alt: artwork.caption || '上傳的作品' }))} />
             )}
             <button type="button" onClick={() => setIsUploadOpen(true)} aria-label="上傳作品" className="absolute bottom-3 right-3 z-30 flex size-9 items-center justify-center rounded-full bg-white/40 text-gray-600 shadow-sm backdrop-blur-sm transition hover:bg-white/90 hover:text-gray-700 sm:bottom-5 sm:right-5">
               <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
