@@ -51,7 +51,10 @@ export default function Page() {
   const [editCaption, setEditCaption] = useState('')
   const [editTags, setEditTags] = useState<string[]>([])
   const [uploadDragOver, setUploadDragOver] = useState(false)
+  const [duplicateHintVisible, setDuplicateHintVisible] = useState(false)
+  const [duplicateHintFading, setDuplicateHintFading] = useState(false)
   const artworkInputRef = useRef<HTMLInputElement>(null)
+  const duplicateHintTimersRef = useRef<number[]>([])
 
   useEffect(() => {
     try {
@@ -100,6 +103,8 @@ export default function Page() {
       window.alert('圖片太大，瀏覽器存不下。請換一張較小的圖片。')
     }
   }, [artworks, ready])
+
+  useEffect(() => () => clearDuplicateHintTimers(), [])
 
   function readArtworkFile(file: File) {
     if (!file.type.startsWith('image/')) {
@@ -156,9 +161,37 @@ export default function Page() {
     setArtworks((current) => current.filter((artwork) => artwork.id !== id))
   }
 
+  function clearDuplicateHintTimers() {
+    duplicateHintTimersRef.current.forEach((timer) => window.clearTimeout(timer))
+    duplicateHintTimersRef.current = []
+  }
+
+  function hideDuplicateHint() {
+    clearDuplicateHintTimers()
+    setDuplicateHintVisible(false)
+    setDuplicateHintFading(false)
+  }
+
+  function showDuplicateHint() {
+    clearDuplicateHintTimers()
+    setDuplicateHintVisible(true)
+    setDuplicateHintFading(false)
+    const fadeTimer = window.setTimeout(() => setDuplicateHintFading(true), 2400)
+    const hideTimer = window.setTimeout(() => {
+      setDuplicateHintVisible(false)
+      setDuplicateHintFading(false)
+    }, 3000)
+    duplicateHintTimersRef.current = [fadeTimer, hideTimer]
+  }
+
   function persistDraft() {
     const text = draft.trim()
     if (!text || !ready) return
+    if (ideas.some((idea) => idea.text.trim() === text)) {
+      showDuplicateHint()
+      return
+    }
+    hideDuplicateHint()
     setIdeas((current) => [{ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() }, ...current])
     setDraft('')
   }
@@ -327,7 +360,8 @@ export default function Page() {
           </div>
           <form onSubmit={saveIdea} className="flex flex-col">
             <label htmlFor="idea" className="sr-only">寫下一條日常靈感</label>
-            <textarea id="idea" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={handleIdeaKeyDown} placeholder="寫低一啲日常靈感..." rows={4} className="w-full resize-y border-0 border-b border-[#dfe1da] bg-transparent px-0 py-3 text-[15px] leading-7 text-[#34372f] outline-none placeholder:text-[#b0b2aa] focus:border-[#8d9684] focus:ring-0" />
+            <textarea id="idea" value={draft} onChange={(event) => { setDraft(event.target.value); if (duplicateHintVisible) hideDuplicateHint() }} onKeyDown={handleIdeaKeyDown} placeholder="寫低一啲日常靈感..." rows={4} className="w-full resize-y border-0 border-b border-[#dfe1da] bg-transparent px-0 py-3 text-[15px] leading-7 text-[#34372f] outline-none placeholder:text-[#b0b2aa] focus:border-[#8d9684] focus:ring-0" />
+            <p aria-live="polite" className={`duplicate-hint mt-2 min-h-4 text-[11px] tracking-[0.04em] text-[#9a6f64] ${duplicateHintVisible ? (duplicateHintFading ? 'duplicate-hint-fading' : 'duplicate-hint-visible') : 'duplicate-hint-hidden'}`}>{duplicateHintVisible ? '已經記錄過呢個靈感啦' : ''}</p>
             <div className="mt-4 flex items-center justify-between gap-3">
               <span className="text-[10px] text-[#a0a39b]">一個畫面，一句話，一個念頭。</span>
               <button type="submit" disabled={!draft.trim() || !ready} className="inline-flex h-9 shrink-0 items-center gap-2 border-b border-[#363a33] px-1 text-xs transition hover:border-[#89947e] hover:text-[#78836e] disabled:cursor-not-allowed disabled:opacity-40">保存 <ArrowUpRight size={13} /></button>
